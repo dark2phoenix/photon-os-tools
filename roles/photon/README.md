@@ -41,6 +41,13 @@ docker_insecure_registries:
   - 'myregistry.domain.com:5000'
 ```
 
+**Rootless Docker (opt-in).** `rootless_docker_users` (default `[]`) lists users who get their own Docker daemon, so they can build and run containers without the `docker` group (which is root on the host). For each entry the role installs `docker-rootless`, `rootlesskit` and `slirp4netns`, sets `kernel.unprivileged_userns_clone=1` (`/etc/sysctl.d/60-rootless-userns.conf`), adds `/etc/subuid` and `/etc/subgid` ranges (`rootless_docker_subid_start` 100000, `rootless_docker_subid_count` 65536, overridable per entry; with more than one user every entry must set its own `subid_start`, at least `subid_count` apart, or the role stops) and enables linger. The userns sysctl lets every local user create user namespaces, which widens kernel attack surface: only set the list on hosts that need it. The role starts no daemon; the user runs `dockerd-rootless-setuptool.sh install` once and then uses `DOCKER_HOST=unix:///run/user/<uid>/docker.sock`.
+
+```yaml
+rootless_docker_users:
+  - name: builder
+```
+
 ### Firewall
 
 **Table:** Firewall Configurable Parameters

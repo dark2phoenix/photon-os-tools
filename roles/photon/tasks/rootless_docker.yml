@@ -1,0 +1,70 @@
+---
+# Rootless Docker for the users in rootless_docker_users: each gets a per-user
+# daemon (docker-rootless-setuptool.sh install, run by that user), so they can
+# build and run containers without the docker group, which is root on the host.
+# Nothing here starts a daemon: the user does that once, see the README.
+
+- name: Allow unprivileged user namespaces (rootless engines need them)
+  ansible.builtin.copy:
+    dest: /etc/sysctl.d/60-rootless-userns.conf
+    content: |
+      # Managed by Ansible (photon-os-tools, rootless_docker_users)
+      kernel.unprivileged_userns_clone = 1
+    owner: root
+    group: root
+    mode: "0644"
+  notify: apply rootless sysctl
+
+- name: Install the rootless Docker packages
+  tdnf:
+    name:
+      - docker-rootless
+      - rootlesskit
+      - slirp4netns
+    state: present
+
+- name: Require distinct subordinate ID ranges when several users are listed
+  ansible.builtin.assert:
+    that:
+      - rootless_docker_users | length == 1 or (rootless_docker_users | selectattr('subid_start', 'defined') | list | length == rootless_docker_users | length)
+      - rootless_docker_users | length == 1 or (rootless_docker_users | map(attribute='subid_start') | list | unique | length) == (rootless_docker_users | length)
+    fail_msg: >-
+      Overlapping subordinate ID ranges break the isolation between rootless
+      users. With more than one entry in rootless_docker_users, give each its
+      own subid_start, at least subid_count apart.
+
+- name: Give each rootless user a subordinate UID range
+  ansible.builtin.lineinfile:
+    path: /etc/subuid
+    regexp: "^{{ item.name }}:"
+    line: "{{ item.name }}:{{ item.subid_start | default(rootless_docker_subid_start) }}:{{ item.subid_count | default(rootless_docker_subid_count) }}"
+    create: yes
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ rootless_docker_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Give each rootless user a subordinate GID range
+  ansible.builtin.lineinfile:
+    path: /etc/subgid
+    regexp: "^{{ item.name }}:"
+    line: "{{ item.name }}:{{ item.subid_start | default(rootless_docker_subid_start) }}:{{ item.subid_count | default(rootless_docker_subid_count) }}"
+    create: yes
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ rootless_docker_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+# Linger keeps the user's systemd instance, and so the daemon, running after
+# logout; without it the daemon stops when the last SSH session closes.
+- name: Keep each rootless user's systemd instance running after logout
+  ansible.builtin.command: "loginctl enable-linger {{ item.name }}"
+  args:
+    creates: "/var/lib/systemd/linger/{{ item.name }}"
+  loop: "{{ rootless_docker_users }}"
+  loop_control:
+    label: "{{ item.name }}"

@@ -11,6 +11,12 @@
 - ansible.builtin.include_tasks: docker.yml
   when: not docker_testing_of_photon_in_docker
 
+# -------- rootless Docker for named users (opt-in)
+- ansible.builtin.include_tasks: rootless_docker.yml
+  when:
+    - not docker_testing_of_photon_in_docker
+    - rootless_docker_users | length > 0
+
 # -------- log forwarding support
 - ansible.builtin.include_tasks: logstash.yml
   when: syslog_remote_server is defined

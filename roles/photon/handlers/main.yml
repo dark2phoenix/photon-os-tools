@@ -22,6 +22,10 @@
     enabled: yes
   when: not docker_testing_of_photon_in_docker
 
+- name: apply rootless sysctl
+  ansible.builtin.command: sysctl -p /etc/sysctl.d/60-rootless-userns.conf
+  when: not docker_testing_of_photon_in_docker
+
 - name: restart docker
   ansible.builtin.systemd_service:
     name: docker
