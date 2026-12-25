@@ -131,3 +131,9 @@ ssl_root_certificate_pem_filename:
 # User settings
 #------------------
 users_root_pwd_no_expire: no
+
+# Users who get a rootless Docker daemon (no docker group). Each entry is
+# {name: <user>} with optional subid_start and subid_count.
+rootless_docker_users: []
+rootless_docker_subid_start: 100000
+rootless_docker_subid_count: 65536
