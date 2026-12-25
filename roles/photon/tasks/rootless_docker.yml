@@ -23,6 +23,16 @@
       - slirp4netns
     state: present
 
+- name: Require distinct subordinate ID ranges when several users are listed
+  ansible.builtin.assert:
+    that:
+      - rootless_docker_users | length == 1 or (rootless_docker_users | selectattr('subid_start', 'defined') | list | length == rootless_docker_users | length)
+      - rootless_docker_users | length == 1 or (rootless_docker_users | map(attribute='subid_start') | list | unique | length) == (rootless_docker_users | length)
+    fail_msg: >-
+      Overlapping subordinate ID ranges break the isolation between rootless
+      users. With more than one entry in rootless_docker_users, give each its
+      own subid_start, at least subid_count apart.
+
 - name: Give each rootless user a subordinate UID range
   ansible.builtin.lineinfile:
     path: /etc/subuid
